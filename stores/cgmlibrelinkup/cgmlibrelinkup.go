@@ -23,6 +23,7 @@ import (
 
 var ErrAuthnFailed = errors.New("llu: authentication failed")
 var ErrNoConnections = errors.New("llu: no connections found")
+var ErrNoPatientID = errors.New("llu: patient ID not found in connections")
 var ErrUnexpectedDataFormat = errors.New("llu: unexpected data format")
 var ErrDownForMaintenance = errors.New("llu: servers down for maintenance")
 
@@ -42,9 +43,10 @@ var knownEndpoints = map[string]string{
 }
 
 type LLUConfig struct {
-	Username string
-	Password string
-	Region   string
+	Username  string
+	Password  string
+	Region    string
+	PatientID string // optional: LibreLinkUp patient UUID (LINK_UP_PATIENT_ID)
 }
 
 type LLUStore struct {
@@ -88,7 +90,10 @@ func (s *LLUStore) FetchRecent(ctx context.Context, lastSeen time.Time) ([]model
 		if err != nil {
 			return nil, fmt.Errorf("cannot fetchRecent/login: %w", err)
 		}
-		err = s.connections(ctx)
+		s.PatientID = ""
+	}
+	if s.PatientID == "" {
+		err := s.connections(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("cannot fetchRecent/connections: %w", err)
 		}
@@ -485,8 +490,32 @@ func (s *LLUStore) connections(ctx context.Context) error {
 		return ErrNoConnections
 	}
 
-	//s.connectionID = llucr.Data[0].ID
-	s.PatientID = llucr.Data[0].PatientId
+	var patientID string
+	if s.config.PatientID != "" {
+		for _, c := range llucr.Data {
+			if c.PatientId == s.config.PatientID {
+				patientID = c.PatientId
+				break
+			}
+		}
+		if patientID == "" {
+			log.Warn("lluStore connections: configured patient ID not found",
+				slog.String("patientID", s.config.PatientID),
+			)
+			return fmt.Errorf("%w: configured patient ID %q not in connections", ErrNoPatientID, s.config.PatientID)
+		}
+	} else {
+		patientID = llucr.Data[0].PatientId
+		if patientID == "" {
+			log.Warn("lluStore connections: first connection has no patientId",
+				slog.String("connectionID", llucr.Data[0].ID),
+				slog.String("name", llucr.Data[0].FirstName+" "+llucr.Data[0].LastName),
+			)
+			return ErrNoPatientID
+		}
+	}
+	s.PatientID = patientID
+	log.Debug("lluStore connections: using patient ID", slog.String("patientID", patientID))
 
 	return nil
 }

@@ -80,9 +80,10 @@ func run(ctx context.Context, cfg config.ServerConfig) {
 	authService := &models.AuthService{AuthRepository: authRepository}
 
 	cgm := repository.NewCGMLibrelinkupRepository(repository.LLUConfig{
-		Region:   strings.ToLower(os.Getenv("LINK_UP_REGION")),
-		Username: os.Getenv("LINK_UP_USERNAME"),
-		Password: os.Getenv("LINK_UP_PASSWORD"),
+		Region:    strings.ToLower(os.Getenv("LINK_UP_REGION")),
+		Username:  os.Getenv("LINK_UP_USERNAME"),
+		Password:  os.Getenv("LINK_UP_PASSWORD"),
+		PatientID: os.Getenv("LINK_UP_PATIENT_ID"),
 	})
 
 	// nb polling transport flushes (ie sends response even if there's no data)

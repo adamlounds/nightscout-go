@@ -11,6 +11,7 @@ type LLUConfig struct {
 	Region        string
 	Password      string
 	Username      string
+	PatientID     string // optional LibreLinkUp patient UUID (LINK_UP_PATIENT_ID)
 	FetchInterval time.Duration
 }
 
